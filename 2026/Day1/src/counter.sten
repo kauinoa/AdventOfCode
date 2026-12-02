@@ -1,0 +1,33 @@
+/// Counting lines of a file into a hashmap: the `counts[key] = counts.get(key, 0) + 1`
+/// loop from main.py.
+module day1.counter
+
+import std.io.{read_lines}
+import std.string.{trim}
+
+/// A HashMap of counts plus the order keys were first seen. Stenopos's
+/// HashMap does not iterate in insertion order the way a Python dict does,
+/// and the sort's tie-breaking depends on that order, so we keep it here.
+pub struct Counts {
+    pub HashMap[str, int32] map
+    pub List[str] order
+}
+
+/// Count how many times each non-empty, trimmed line appears in `path`.
+@cap(File)
+pub func count_lines(str path) -> Counts {
+    HashMap[str, int32] map = map_new()
+    List[str] order = list_new()
+    for (line in read_lines(path)) {
+        str key = trim(line)      // Remove trailing newline characters
+        if (key.len() > 0) {      // Optional: skip empty lines
+            if (map.contains(key)) {
+                map.insert(key, map.get(key) + 1)
+            } else {
+                map.insert(key, 1)
+                order.push(key)
+            }
+        }
+    }
+    return Counts { map: map, order: order }
+}

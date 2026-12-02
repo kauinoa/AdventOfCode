@@ -1,0 +1,134 @@
+/// The robot and its rainbow waypoints. Part 1 follows the instructions in
+/// order; Part 2 rearranges them so every move is as long as possible.
+module day2.robot
+import std.string.{pad_left}
+
+/// Position of `colour` on the track (e.g. 'y' is 2 on "roygbv"), or -1 if
+/// the byte is not a track colour.
+pub func find_colour(str track_colours, int32 colour) -> int64 {
+    int64 position = 0
+    while (position < track_colours.len()) {
+        if (track_colours.byte_at(position) == colour) {
+            return position
+        }
+        position += 1
+    }
+    return -1
+}
+
+/// How far the robot travels from `from_colour` to the next waypoint of
+/// `to_colour`. The same colour means a full lap of the track.
+pub func distance_between(int64 from_colour, int64 to_colour, int64 colour_count) -> int64 {
+    int64 move_distance = ((to_colour - from_colour) % colour_count + colour_count) % colour_count
+    if (move_distance == 0) {
+        return colour_count
+    }
+    return move_distance
+}
+
+/// Part 1: follow the instructions in the order given and return the total
+/// distance travelled. The robot starts on the first colour of the track.
+pub func distance_in_order(str track_colours, str instructions) -> int64 {
+    int64 colour_count = track_colours.len()
+    int64 current_colour = 0
+    int64 total_distance = 0
+    int64 move_number = 0
+    int64 position = 0
+    while (position < instructions.len()) {
+        int64 target_colour = find_colour(track_colours, instructions.byte_at(position))
+        if (target_colour >= 0) {   // skip anything that isn't a track colour, e.g. '\n'
+            int64 move_distance = distance_between(current_colour, target_colour, colour_count)
+            total_distance += move_distance
+            move_number += 1
+            log_move(move_number, track_colours, current_colour, target_colour, move_distance, total_distance)
+            current_colour = target_colour
+        }
+        position += 1
+    }
+    return total_distance
+}
+
+/// How many instructions there are of each track colour, in track order.
+pub func count_each_colour(str track_colours, str instructions) -> List[int64] {
+    List[int64] colour_counts = list_new()
+    int64 colour = 0
+    while (colour < track_colours.len()) {
+        colour_counts.push(0)
+        colour += 1
+    }
+    int64 position = 0
+    while (position < instructions.len()) {
+        int64 found_colour = find_colour(track_colours, instructions.byte_at(position))
+        if (found_colour >= 0) {
+            colour_counts.set(found_colour, colour_counts.get(found_colour) + 1)
+        }
+        position += 1
+    }
+    return colour_counts
+}
+
+/// Sort the instructions into the order that makes every move as long as
+/// possible: all of the starting colour first, then the colour one step back
+/// on the track, then two steps back, and so on. For "roygbv" that is
+/// r, v, b, g, y, o. Characters that aren't track colours are dropped.
+///
+/// This is the best order because staying on the same colour is a full lap,
+/// and when a colour runs out the colour just behind it is the longest move.
+pub func rearrange(str track_colours, str instructions) -> str {
+    int64 colour_count = track_colours.len()
+    List[int64] colour_counts = count_each_colour(track_colours, instructions)
+    log_counts(track_colours, colour_counts)
+
+    List[str] sorted_letters = list_new()
+    int64 steps_back = 0
+    while (steps_back < colour_count) {
+        int64 colour = (colour_count - steps_back) % colour_count
+        str letter = track_colours.substring(colour, colour + 1)
+        int64 copies = 0
+        while (copies < colour_counts.get(colour)) {
+            sorted_letters.push(letter)
+            copies += 1
+        }
+        steps_back += 1
+    }
+    return sorted_letters.join()
+}
+
+/// Part 2: sort the instructions with `rearrange`, then follow them in order.
+pub func distance_rearranged(str track_colours, str instructions) -> int64 {
+    // Rearrange and then call part 1.
+    return distance_in_order(track_colours, rearrange(track_colours, instructions))
+}
+
+// DEBUG_CODE
+
+/// Print one move: "move    3: r -> b  +4  total 16".
+@cfg(feature == "debug")
+func log_move(int64 move_number, str track_colours, int64 from_colour, int64 to_colour, int64 move_distance, int64 total_distance) -> void {
+    str number = pad_left("{move_number}", 4, " ")
+    str from_letter = track_colours.substring(from_colour, from_colour + 1)
+    str to_letter = track_colours.substring(to_colour, to_colour + 1)
+    println("move {number}: {from_letter} -> {to_letter}  +{move_distance}  total {total_distance}")
+}
+
+/// Print how many instructions there are of each colour: "r:187 o:210 ...".
+@cfg(feature == "debug")
+func log_counts(str track_colours, List[int64] colour_counts) -> void {
+    str line = "instructions available:"
+    int64 colour = 0
+    while (colour < track_colours.len()) {
+        line = line + " {track_colours.substring(colour, colour + 1)}:{colour_counts.get(colour)}"
+        colour += 1
+    }
+    println(line)
+}
+
+@cfg(feature != "debug")
+func log_move(int64 move_number, str track_colours, int64 from_colour, int64 to_colour, int64 move_distance, int64 total_distance) -> void {
+    return   // debug output is compiled out
+}
+
+@cfg(feature != "debug")
+func log_counts(str track_colours, List[int64] colour_counts) -> void {
+    return   // debug output is compiled out
+}

@@ -1,0 +1,18 @@
+/// Advent of Code 2026, Day 1: a port of main.py.
+import day1.counter.{Counts, count_lines}
+import day1.ranking.{Entry, sort_by_count, product_of_top, format_items}
+
+@cap(File)
+func main() -> void {
+    // Part 1: most frequent first
+    Counts counts = count_lines("src/input.txt")
+    List[Entry] sorted_counts = sort_by_count(counts, true)
+    println(format_items(sorted_counts))
+    println("{product_of_top(sorted_counts, 3)}")
+
+    // Part 2: least frequent first
+    counts = count_lines("src/input.txt")
+    sorted_counts = sort_by_count(counts, false)
+    println(format_items(sorted_counts))
+    println("{product_of_top(sorted_counts, 3)}")
+}

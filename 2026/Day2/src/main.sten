@@ -1,0 +1,16 @@
+/// Advent of Code 2026, Day 2
+/// Run with `tagma run --feature debug` to print every move.
+import day2.robot.{distance_in_order, distance_rearranged}
+import std.string.{trim}
+
+@cap(File)
+func main() -> void {
+    str track_colours = "roygbv"
+    str instructions = trim(read_file("src/input.txt"))
+
+    println("=== Part 1 ===")
+    println("Part 1 distance: {distance_in_order(track_colours, instructions)}")
+
+    println("=== Part 2 ===")
+    println("Part 2 distance: {distance_rearranged(track_colours, instructions)}")
+}
