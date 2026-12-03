@@ -1,4 +1,3 @@
-/// Unit tests for day2.robot, using the examples from the puzzle text.
 import day2.robot.{find_colour, distance_between, distance_in_order, distance_rearranged, count_each_colour, rearrange}
 
 func expect_equal(int64 actual, int64 expected, str description) -> void {
