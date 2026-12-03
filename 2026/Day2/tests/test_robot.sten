@@ -1,5 +1,8 @@
+/// Tests: small examples where we already know the right answer, most of
+/// them from the puzzle itself. Run them with `tagma test`.
 import day2.robot.{find_colour, distance_between, distance_in_order, distance_rearranged, count_each_colour, rearrange}
 
+/// Stop the test with a message if we got the wrong answer.
 func expect_equal(int64 actual, int64 expected, str description) -> void {
     if (actual != expected) {
         fail("{description}: got {actual}, expected {expected}")
@@ -43,6 +46,7 @@ func counts_each_colour() -> void {
     expect_equal(colour_counts.get(4), 2, "b")
 }
 
+/// The same, but for checking text instead of numbers.
 func expect_same_text(str actual, str expected, str description) -> void {
     if (actual != expected) {
         fail("{description}: got '{actual}', expected '{expected}'")

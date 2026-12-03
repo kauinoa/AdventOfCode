@@ -1,5 +1,6 @@
-/// Advent of Code 2026, Day 2
-/// Run with `tagma run --feature debug` to print every move.
+/// Advent of Code 2026, Day 2: drive the robot round the rainbow track.
+/// Run it with `tagma run`.
+/// Run it with `tagma run --feature debug` to see every move.
 import day2.robot.{distance_in_order, distance_rearranged}
 import std.string.{trim}
 
