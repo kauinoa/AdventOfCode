@@ -1,16 +1,17 @@
-/// Advent of Code 2026, Day 1
+/// Advent of Code 2026, Day 1: count which numbers show up most and least.
+/// Run it with `tagma run`.
 import day1.counter.{Counts, count_lines}
 import day1.ranking.{Entry, sort_by_count, product_of_top, format_items}
 
 @cap(File)
 func main() -> void {
-    // Part 1: most frequent first
+    // Part 1: the numbers that show up the most.
     Counts counts = count_lines("src/input.txt")
     List[Entry] sorted_counts = sort_by_count(counts, true)
     println(format_items(sorted_counts))
     println("{product_of_top(sorted_counts, 3)}")
 
-    // Part 2: least frequent first
+    // Part 2: the numbers that show up the least.
     counts = count_lines("src/input.txt")
     sorted_counts = sort_by_count(counts, false)
     println(format_items(sorted_counts))
