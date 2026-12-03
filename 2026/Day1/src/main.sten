@@ -1,4 +1,4 @@
-/// Advent of Code 2026, Day 1: a port of main.py.
+/// Advent of Code 2026, Day 1
 import day1.counter.{Counts, count_lines}
 import day1.ranking.{Entry, sort_by_count, product_of_top, format_items}
 
