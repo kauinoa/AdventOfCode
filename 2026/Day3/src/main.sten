@@ -1,0 +1,18 @@
+/// Advent of Code 2026, Day 3: find the squares of trees in the forest.
+/// Run it with `tagma run`.
+/// Run it with `tagma run --feature debug` to see every square as it is found.
+import day3.forest.{Forest, load_forest, count_tree_squares, count_all_squares}
+
+@cap(File)
+func main() -> void {
+    // Read the map from the puzzle input.
+    Forest forest = load_forest("src/input.txt")
+
+    // Part 1: only the squares that sit flat.
+    println("=== Part 1 ===")
+    println("Number of tree squares: {count_tree_squares(forest)}")
+
+    // Part 2: every square, tilted ones too.
+    println("=== Part 2 ===")
+    println("Total squares (including rotated): {count_all_squares(forest)}")
+}

@@ -1,0 +1,326 @@
+/// The forest map, and the code that counts the squares in it.
+module day3.forest
+
+import std.io.{read_lines}
+import std.string.{trim, pad_left}
+
+/// Everything we know about the forest.
+///
+/// `cells` is the whole map stored as one long line of boxes: the first
+/// row, then the second row after it, and so on. Each box is `true` if it
+/// has a tree. To find row `r`, column `c`, skip `r` whole rows (that is
+/// `r * cols` boxes) and then `c` more boxes.
+///
+/// `tree_rows` and `tree_cols` list where every tree is. Tree number 0 is at
+/// row `tree_rows[0]`, column `tree_cols[0]`. They are in reading order, like
+/// words in a book: top row first, left to right.
+pub struct Forest {
+    pub int64 rows
+    pub int64 cols
+    pub List[bool] cells
+    pub List[int64] tree_rows
+    pub List[int64] tree_cols
+}
+
+/// Turn the lines of the map ('.' is empty ground, '#' is a tree) into a
+/// Forest. Blank lines are skipped. If one line is shorter than the others,
+/// the missing bit counts as empty ground.
+pub func parse_forest(List[str] lines) -> Forest {
+    // Keep the lines that aren't blank, and find the longest one.
+    List[str] grid = list_new()
+    int64 cols = 0
+    for (line in lines) {
+        str row = trim(line)
+        if (row.len() > 0) {
+            grid.push(row)
+            if (row.len() > cols) {
+                cols = row.len()
+            }
+        }
+    }
+
+    // Start with a map that has no trees at all.
+    int64 rows = grid.len()
+    List[bool] cells = list_new()
+    int64 i = 0
+    while (i < rows * cols) {
+        cells.push(false)
+        i += 1
+    }
+
+    // Go through the map like reading a book, and mark every tree.
+    List[int64] tree_rows = list_new()
+    List[int64] tree_cols = list_new()
+    int64 r = 0
+    while (r < rows) {
+        str row = grid.get(r)
+        int64 c = 0
+        while (c < row.len()) {
+            if (row.byte_at(c) == '#') {
+                cells.set(r * cols + c, true)
+                tree_rows.push(r)
+                tree_cols.push(c)
+            }
+            c += 1
+        }
+        r += 1
+    }
+
+    log_forest(rows, cols, tree_rows.len())
+    return Forest { rows: rows, cols: cols, cells: cells, tree_rows: tree_rows, tree_cols: tree_cols }
+}
+
+/// Read the puzzle input file and turn it into a Forest.
+@cap(File)
+pub func load_forest(str path) -> Forest {
+    return parse_forest(read_lines(path))
+}
+
+/// Is there a tree at this row and column? Off the edge of the map there are
+/// never any trees.
+pub func has_tree(Forest forest, int64 row, int64 col) -> bool {
+    return tree_at(forest.cells, forest.rows, forest.cols, row, col)
+}
+
+/// The same question as `has_tree`, but we hand over just the pieces of the
+/// forest it needs instead of the whole Forest.
+///
+/// Why? Every time you give a whole Forest to a function, Stenopos does some
+/// hidden extra work. Once is nothing. But Part 2 asks this question millions
+/// of times, and all that extra work made the program about 25 times slower.
+func tree_at(List[bool] cells, int64 rows, int64 cols, int64 row, int64 col) -> bool {
+    if (row < 0 || row >= rows || col < 0 || col >= cols) {
+        return false   // off the edge of the map
+    }
+    return cells.get(row * cols + col)
+}
+
+/// Part 1: count the squares that sit flat, with a top, a bottom and two
+/// straight-up-and-down sides.
+///
+/// Take any two trees in the same row. They could be the top two corners of
+/// a square. If they are 5 apart, the bottom corners would be 5 rows further
+/// down, right under them. If there are trees in both of those spots, that's
+/// a square!
+pub func count_tree_squares(Forest forest) -> int64 {
+    List[bool] cells = forest.cells
+    int64 rows = forest.rows
+    int64 cols = forest.cols
+    int64 count = 0
+    int64 tree_count = forest.tree_rows.len()
+
+    int64 i = 0
+    while (i < tree_count) {
+        // Tree number i is the top-left corner.
+        int64 row = forest.tree_rows.get(i)
+        int64 left = forest.tree_cols.get(i)
+
+        // Every tree after it in the same row can be the top-right corner.
+        // (The trees are in reading order, so these are all to its right.)
+        int64 j = i + 1
+        while (j < tree_count && forest.tree_rows.get(j) == row) {
+            int64 right = forest.tree_cols.get(j)
+            int64 side_length = right - left
+            int64 bottom = row + side_length
+            if (tree_at(cells, rows, cols, bottom, left) && tree_at(cells, rows, cols, bottom, right)) {
+                count += 1
+                log_level_square(count, row, left, right)
+            }
+            j += 1
+        }
+        i += 1
+    }
+    return count
+}
+
+/// Part 2: count every square, including tilted ones.
+///
+/// Pick any two trees, A and B, and pretend they are next to each other on
+/// one side of a square. To get from A to B you go some rows down and some
+/// columns across. Now turn that walk a quarter turn. Walking the turned way
+/// from A gets you to corner C, and from B gets you to corner D. If C and D
+/// are both trees, A B D C is a square.
+///
+/// To turn a walk a quarter turn, swap the two numbers and flip one of them.
+/// For example, "1 down and 2 right" turns into "2 down and 1 left". You can
+/// turn either way (the square can be on either side of A and B), so we try
+/// both.
+///
+/// The tricky part: a square has 4 sides, so we bump into each square 4 times,
+/// once from each side. We only want to count it once. So every square gets
+/// one special side. Read the map like a book and look for the square's
+/// corners: the first two corners you come to are the ends of the special
+/// side. We only count a square when A and B are those two. A always comes
+/// before B, so that's when C and D both come after B.
+pub func count_all_squares(Forest forest) -> int64 {
+    List[bool] cells = forest.cells
+    int64 rows = forest.rows
+    int64 cols = forest.cols
+    int64 count = 0
+    HashMap[str, int64] seen = map_new()   // only used by the debug printing
+    int64 tree_count = forest.tree_rows.len()
+
+    int64 i = 0
+    while (i < tree_count) {
+        int64 a_row = forest.tree_rows.get(i)
+        int64 a_col = forest.tree_cols.get(i)
+
+        int64 j = i + 1
+        while (j < tree_count) {
+            int64 b_row = forest.tree_rows.get(j)
+            int64 b_col = forest.tree_cols.get(j)
+
+            // The walk from A to B.
+            int64 down = b_row - a_row
+            int64 across = b_col - a_col
+
+            // Turn the walk one way (flip is 1), then the other way (flip is
+            // -1). Taking 2 away from -1 gives -3, which ends the loop.
+            int64 flip = 1
+            while (flip >= -1) {
+                int64 c_row = a_row + flip * across
+                int64 c_col = a_col - flip * down
+                int64 d_row = b_row + flip * across
+                int64 d_col = b_col - flip * down
+
+                if (reads_before(b_row, b_col, c_row, c_col) && reads_before(b_row, b_col, d_row, d_col)) {
+                    // A and B are the special side, so this is the one time
+                    // we count this square (if it is a square).
+                    if (tree_at(cells, rows, cols, c_row, c_col) && tree_at(cells, rows, cols, d_row, d_col)) {
+                        count += 1
+                        log_square(seen, count, a_row, a_col, b_row, b_col, c_row, c_col, d_row, d_col)
+                    }
+                } else {
+                    // Not the special side. If this is a square, it gets
+                    // counted from its special side instead.
+                    log_repeat(seen, cells, rows, cols, a_row, a_col, b_row, b_col, c_row, c_col, d_row, d_col)
+                }
+                flip -= 2
+            }
+            j += 1
+        }
+        i += 1
+    }
+    return count
+}
+
+/// Does the first spot come before the second one when you read the map like
+/// a book? A higher row comes first. In the same row, further left comes
+/// first.
+func reads_before(int64 row1, int64 col1, int64 row2, int64 col2) -> bool {
+    return row1 < row2 || (row1 == row2 && col1 < col2)
+}
+
+// DEBUG_CODE
+// Everything below only prints when you run `tagma run --feature debug`.
+
+/// Print how big the forest is: "forest: 141 rows x 141 cols, 1466 trees".
+@cfg(feature == "debug")
+func log_forest(int64 rows, int64 cols, int64 tree_count) -> void {
+    println("forest: {rows} rows x {cols} cols, {tree_count} trees")
+}
+
+/// Print a Part 1 square: "level    3: top-left (4,7)  side 5  total 3".
+@cfg(feature == "debug")
+func log_level_square(int64 count, int64 row, int64 left, int64 right) -> void {
+    str number = pad_left("{count}", 4, " ")
+    println("level {number}: top-left ({row},{left})  side {right - left}  total {count}")
+}
+
+/// Give a square a name, so we can spot it again later. The name is the
+/// square's first two corners in reading order, like "3,5 4,7". (Those two
+/// corners are its special side, and no other square has the same special
+/// side, so no two squares get the same name.)
+func square_name(int64 a_row, int64 a_col, int64 b_row, int64 b_col, int64 c_row, int64 c_col, int64 d_row, int64 d_col) -> str {
+    List[int64] r = list_new()
+    List[int64] c = list_new()
+    r.push(a_row)
+    c.push(a_col)
+    r.push(b_row)
+    c.push(b_col)
+    r.push(c_row)
+    c.push(c_col)
+    r.push(d_row)
+    c.push(d_col)
+
+    // Find the corner that comes first.
+    int64 first = 0
+    int64 k = 1
+    while (k < 4) {
+        if (reads_before(r.get(k), c.get(k), r.get(first), c.get(first))) {
+            first = k
+        }
+        k += 1
+    }
+    // Find the corner that comes next.
+    int64 second = -1
+    k = 0
+    while (k < 4) {
+        if (k != first && (second < 0 || reads_before(r.get(k), c.get(k), r.get(second), c.get(second)))) {
+            second = k
+        }
+        k += 1
+    }
+    return "{r.get(first)},{c.get(first)} {r.get(second)},{c.get(second)}"
+}
+
+/// Print a square the first (and only) time it is counted, going round its
+/// corners A, B, D, C. Also remember its number, so the repeats can say which
+/// square they are.
+/// "square   12: (3,5) (4,7) (6,6) (5,4)  step +1,+2  tilted  total 12"
+@cfg(feature == "debug")
+func log_square(HashMap[str, int64] seen, int64 number, int64 a_row, int64 a_col, int64 b_row, int64 b_col, int64 c_row, int64 c_col, int64 d_row, int64 d_col) -> void {
+    seen.insert(square_name(a_row, a_col, b_row, b_col, c_row, c_col, d_row, d_col), number)
+    int64 down = b_row - a_row
+    int64 across = b_col - a_col
+    str kind = "tilted"
+    if (down == 0 || across == 0) {
+        kind = "level "
+    }
+    str across_sign = ""
+    if (across >= 0) {
+        across_sign = "+"
+    }
+    str shown = pad_left("{number}", 4, " ")
+    println("square {shown}: ({a_row},{a_col}) ({b_row},{b_col}) ({d_row},{d_col}) ({c_row},{c_col})  step +{down},{across_sign}{across}  {kind}  total {number}")
+}
+
+/// When A and B are not the special side, the real count doesn't even look
+/// at the map. In debug mode we look anyway. If it is a square, print that we
+/// skipped it, and which square it already was. If it was never counted,
+/// something is wrong with the code, so print BUG.
+/// "  skipped  : (4,7) (6,6) (5,4) (3,5)  side (4,7)-(6,6)  already found as square 12"
+@cfg(feature == "debug")
+func log_repeat(HashMap[str, int64] seen, List[bool] cells, int64 rows, int64 cols, int64 a_row, int64 a_col, int64 b_row, int64 b_col, int64 c_row, int64 c_col, int64 d_row, int64 d_col) -> void {
+    if (!tree_at(cells, rows, cols, c_row, c_col) || !tree_at(cells, rows, cols, d_row, d_col)) {
+        return   // not a square
+    }
+    str name = square_name(a_row, a_col, b_row, b_col, c_row, c_col, d_row, d_col)
+    if (seen.contains(name)) {
+        println("  skipped  : ({a_row},{a_col}) ({b_row},{b_col}) ({d_row},{d_col}) ({c_row},{c_col})  side ({a_row},{a_col})-({b_row},{b_col})  already found as square {seen.get(name)}")
+    } else {
+        println("  BUG      : ({a_row},{a_col}) ({b_row},{b_col}) ({d_row},{d_col}) ({c_row},{c_col}) is a square that was never counted")
+    }
+}
+
+// When we are not debugging, these do nothing.
+
+@cfg(feature != "debug")
+func log_forest(int64 rows, int64 cols, int64 tree_count) -> void {
+    return
+}
+
+@cfg(feature != "debug")
+func log_level_square(int64 count, int64 row, int64 left, int64 right) -> void {
+    return
+}
+
+@cfg(feature != "debug")
+func log_square(HashMap[str, int64] seen, int64 number, int64 a_row, int64 a_col, int64 b_row, int64 b_col, int64 c_row, int64 c_col, int64 d_row, int64 d_col) -> void {
+    return
+}
+
+@cfg(feature != "debug")
+func log_repeat(HashMap[str, int64] seen, List[bool] cells, int64 rows, int64 cols, int64 a_row, int64 a_col, int64 b_row, int64 b_col, int64 c_row, int64 c_col, int64 d_row, int64 d_col) -> void {
+    return
+}
