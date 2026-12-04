@@ -4,6 +4,7 @@ module day1.ranking
 
 import day1.counter.{Counts}
 import std.convert.{parse_int64}
+import std.sort.{sort_by}
 
 /// One line from the input, and how many times it showed up.
 pub struct Entry {
@@ -14,34 +15,20 @@ pub struct Entry {
 /// Put the lines in order by their count. When `reverse` is true the
 /// biggest count goes first, otherwise the smallest goes first. If two lines
 /// have the same count, the one we saw first stays first.
+///
+/// `sort_by` comes with Stenopos. We tell it when one entry goes before
+/// another, and it does the sorting. It never swaps two entries that have the
+/// same count, so they keep the order we first saw them in.
 pub func sort_by_count(Counts counts, bool reverse) -> List[Entry] {
     List[Entry] items = list_new()
     for (key in counts.order) {
-        items.push(Entry { key: key, count: counts.map.get(key) })
+        // `key` belongs to the list, so the Entry gets its own copy.
+        items.push(Entry { key: key.clone(), count: counts.map.get(key) })
     }
-    // This is called insertion sort. It's like sorting a hand of cards: take
-    // the next card and slide it left past every card that should come after
-    // it. Cards with the same count don't get passed, so they keep their order.
-    int64 i = 1
-    while (i < items.len()) {
-        Entry cur = items.get(i)
-        int64 j = i - 1
-        while (j >= 0 && goes_after(items.get(j), cur, reverse)) {
-            items.set(j + 1, items.get(j))
-            j -= 1
-        }
-        items.set(j + 1, cur)
-        i += 1
-    }
-    return items
-}
-
-/// Should `a` come after `b`?
-func goes_after(Entry a, Entry b, bool reverse) -> bool {
     if (reverse) {
-        return a.count < b.count
+        return sort_by(items, |Entry a, Entry b| -> bool { return a.count > b.count })
     }
-    return a.count > b.count
+    return sort_by(items, |Entry a, Entry b| -> bool { return a.count < b.count })
 }
 
 /// Multiply the first `n` lines together. Each line is a number written as

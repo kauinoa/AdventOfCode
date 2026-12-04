@@ -12,7 +12,6 @@ func main() -> void {
     println("{product_of_top(sorted_counts, 3)}")
 
     // Part 2: the numbers that show up the least.
-    counts = count_lines("src/input.txt")
     sorted_counts = sort_by_count(counts, false)
     println(format_items(sorted_counts))
     println("{product_of_top(sorted_counts, 3)}")

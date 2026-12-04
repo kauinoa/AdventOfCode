@@ -12,10 +12,10 @@ First we go down the list and keep a tally for each number, like making
 tally marks on paper. The first time we see 646 its count is 1. The next
 time it goes up to 2, and so on.
 
-Then we put the numbers in order by their counts. It works like sorting a
-hand of cards: pick up the next card and slide it along until it's in the
-right place. If two numbers have the same count, the one we saw first stays
-in front.
+Then we put the numbers in order by their counts. Stenopos comes with a
+sorter called `sort_by`: we tell it which of two numbers goes first (the one
+with the bigger count), and it puts the whole list in order. If two numbers
+have the same count, the one we saw first stays in front.
 
 Last, we take the first three numbers and multiply them together.
 
