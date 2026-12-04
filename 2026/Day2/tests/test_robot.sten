@@ -1,80 +1,69 @@
 /// Tests: small examples where we already know the right answer, most of
 /// them from the puzzle itself. Run them with `tagma test`.
 import day2.robot.{find_colour, distance_between, distance_in_order, distance_rearranged, count_each_colour, rearrange}
-
-/// Stop the test with a message if we got the wrong answer.
-func expect_equal(int64 actual, int64 expected, str description) -> void {
-    if (actual != expected) {
-        fail("{description}: got {actual}, expected {expected}")
-    }
-}
+// assert_eq stops the test with a message if we got the wrong answer. It
+// works for numbers and for text.
+import std.assert.{assert_eq}
 
 @test
 func finds_colour_positions() -> void {
-    expect_equal(find_colour("roygbv", 'r'), 0, "r is first")
-    expect_equal(find_colour("roygbv", 'v'), 5, "v is last")
-    expect_equal(find_colour("roygbv", '\n'), cast[int64](-1), "newline is not a colour")
+    assert_eq(find_colour("roygbv", 'r'), 0, "r is first")
+    assert_eq(find_colour("roygbv", 'v'), 5, "v is last")
+    assert_eq(find_colour("roygbv", '\n'), -1, "newline is not a colour")
 }
 
 @test
 func distances_between_colours() -> void {
-    expect_equal(distance_between(0, 1, 6), 1, "r -> o")
-    expect_equal(distance_between(0, 0, 6), 6, "same colour is a full lap")
-    expect_equal(distance_between(5, 0, 6), 1, "v -> r wraps around")
-    expect_equal(distance_between(1, 0, 6), 5, "o -> r")
+    assert_eq(distance_between(0, 1, 6), 1, "r -> o")
+    assert_eq(distance_between(0, 0, 6), 6, "same colour is a full lap")
+    assert_eq(distance_between(5, 0, 6), 1, "v -> r wraps around")
+    assert_eq(distance_between(1, 0, 6), 5, "o -> r")
 }
 
 @test
 func part1_examples() -> void {
-    expect_equal(distance_in_order("roygbv", "obbvb"), 16, "obbvb")
-    expect_equal(distance_in_order("roygbv", "roygbv"), 11, "roygbv")
-    expect_equal(distance_in_order("roygbv", "vbgyor"), 30, "vbgyor")
-    expect_equal(distance_in_order("roygbv", "vvvvvv"), 35, "vvvvvv")
+    assert_eq(distance_in_order("roygbv", "obbvb"), 16, "obbvb")
+    assert_eq(distance_in_order("roygbv", "roygbv"), 11, "roygbv")
+    assert_eq(distance_in_order("roygbv", "vbgyor"), 30, "vbgyor")
+    assert_eq(distance_in_order("roygbv", "vvvvvv"), 35, "vvvvvv")
 }
 
 @test
 func part1_ignores_trailing_newline() -> void {
-    expect_equal(distance_in_order("roygbv", "obbvb\n"), 16, "obbvb with newline")
+    assert_eq(distance_in_order("roygbv", "obbvb\n"), 16, "obbvb with newline")
 }
 
 @test
 func counts_each_colour() -> void {
     List[int64] colour_counts = count_each_colour("roygbv", "rybryb")
-    expect_equal(colour_counts.get(0), 2, "r")
-    expect_equal(colour_counts.get(1), 0, "o")
-    expect_equal(colour_counts.get(2), 2, "y")
-    expect_equal(colour_counts.get(4), 2, "b")
-}
-
-/// The same, but for checking text instead of numbers.
-func expect_same_text(str actual, str expected, str description) -> void {
-    if (actual != expected) {
-        fail("{description}: got '{actual}', expected '{expected}'")
-    }
+    assert_eq(colour_counts.get(0), 2, "r")
+    assert_eq(colour_counts.get(1), 0, "o")
+    assert_eq(colour_counts.get(2), 2, "y")
+    assert_eq(colour_counts.get(4), 2, "b")
 }
 
 @test
 func rearranges_like_the_puzzle() -> void {
     // The puzzle's own rearrangements of these two programs.
-    expect_same_text(rearrange("roygbv", "rybryb"), "rrbbyy", "rybryb")
-    expect_same_text(rearrange("roygbv", "vrvbvg"), "rvvvbg", "vrvbvg")
+    assert_eq(rearrange("roygbv", "rybryb"), "rrbbyy", "rybryb")
+    assert_eq(rearrange("roygbv", "vrvbvg"), "rvvvbg", "vrvbvg")
     // Every colour present: red first, then backwards round the track.
-    expect_same_text(rearrange("roygbv", "roygbv"), "rvbgyo", "one of each")
+    assert_eq(rearrange("roygbv", "roygbv"), "rvbgyo", "one of each")
     // No red: start with violet, the colour just behind red.
-    expect_same_text(rearrange("roygbv", "oyb"), "byo", "no red")
-    expect_same_text(rearrange("roygbv", "rr\n"), "rr", "newline dropped")
+    assert_eq(rearrange("roygbv", "oyb"), "byo", "no red")
+    assert_eq(rearrange("roygbv", "rr\n"), "rr", "newline dropped")
 }
 
 @test
 func part2_examples() -> void {
-    expect_equal(distance_rearranged("roygbv", "rybryb"), 32, "rybryb")
-    expect_equal(distance_rearranged("roygbv", "vrvbvg"), 33, "vrvbvg")
-    expect_equal(distance_rearranged("roygbv", "groovyyoyo"), 55, "groovyyoyo")
-    expect_equal(distance_rearranged("roygbv", "roygbvroygbvroygbv"), 103, "roygbvroygbvroygbv")
+    assert_eq(distance_rearranged("roygbv", "rybryb"), 32, "rybryb")
+    assert_eq(distance_rearranged("roygbv", "vrvbvg"), 33, "vrvbvg")
+    assert_eq(distance_rearranged("roygbv", "groovyyoyo"), 55, "groovyyoyo")
+    assert_eq(distance_rearranged("roygbv", "roygbvroygbvroygbv"), 103, "roygbvroygbvroygbv")
 }
 
 @test
 func custom_track_order() -> void {
     // A three-colour track: a b c a b c ...
-    expect_equal(distance_in_order("abc", "cab"), 4, "abc track: 2 + 1 + 1")
+    assert_eq(distance_in_order("abc", "cab"), 4, "abc track: 2 + 1 + 1")
 }

@@ -7,12 +7,10 @@ import std.string.{pad_left}
 /// Where is this colour on the track? On "roygbv", 'r' is 0, 'o' is 1, 'y'
 /// is 2, and so on. If it isn't one of the track colours, the answer is -1.
 pub func find_colour(str track_colours, int32 colour) -> int64 {
-    int64 position = 0
-    while (position < track_colours.len()) {
+    for (position in 0..track_colours.len()) {
         if (track_colours.byte_at(position) == colour) {
             return position
         }
-        position += 1
     }
     return -1
 }
@@ -41,17 +39,16 @@ pub func distance_in_order(str track_colours, str instructions) -> int64 {
     int64 current_colour = 0
     int64 total_distance = 0
     int64 move_number = 0
-    int64 position = 0
-    while (position < instructions.len()) {
+    for (position in 0..instructions.len()) {
         int64 target_colour = find_colour(track_colours, instructions.byte_at(position))
         if (target_colour >= 0) {   // skip anything that isn't a colour, like the end of a line
             int64 move_distance = distance_between(current_colour, target_colour, colour_count)
             total_distance += move_distance
             move_number += 1
+            @cfg(feature == "debug")
             log_move(move_number, track_colours, current_colour, target_colour, move_distance, total_distance)
             current_colour = target_colour
         }
-        position += 1
     }
     return total_distance
 }
@@ -60,18 +57,14 @@ pub func distance_in_order(str track_colours, str instructions) -> int64 {
 /// list in track order: how many reds, then how many oranges, and so on.
 pub func count_each_colour(str track_colours, str instructions) -> List[int64] {
     List[int64] colour_counts = list_new()
-    int64 colour = 0
-    while (colour < track_colours.len()) {
-        colour_counts.push(0)
-        colour += 1
+    repeat (track_colours.len()) {
+        colour_counts.push(0)   // every colour starts at 0
     }
-    int64 position = 0
-    while (position < instructions.len()) {
+    for (position in 0..instructions.len()) {
         int64 found_colour = find_colour(track_colours, instructions.byte_at(position))
         if (found_colour >= 0) {
             colour_counts.set(found_colour, colour_counts.get(found_colour) + 1)
         }
-        position += 1
     }
     return colour_counts
 }
@@ -87,22 +80,19 @@ pub func count_each_colour(str track_colours, str instructions) -> List[int64] {
 pub func rearrange(str track_colours, str instructions) -> str {
     int64 colour_count = track_colours.len()
     List[int64] colour_counts = count_each_colour(track_colours, instructions)
+    @cfg(feature == "debug")
     log_counts(track_colours, colour_counts)
 
     // Go backwards round the track, starting at red. 0 steps back is red,
     // 1 step back wraps round to violet, 2 steps back is blue, and so on.
     // For each colour, add all of its letters.
     List[str] sorted_letters = list_new()
-    int64 steps_back = 0
-    while (steps_back < colour_count) {
+    for (steps_back in 0..colour_count) {
         int64 colour = (colour_count - steps_back) % colour_count
         str letter = track_colours.substring(colour, colour + 1)
-        int64 copies = 0
-        while (copies < colour_counts.get(colour)) {
-            sorted_letters.push(letter)
-            copies += 1
+        repeat (colour_counts.get(colour)) {
+            sorted_letters.push(letter.clone())   // each push needs its own copy
         }
-        steps_back += 1
     }
     return sorted_letters.join()
 }
@@ -116,6 +106,8 @@ pub func distance_rearranged(str track_colours, str instructions) -> int64 {
 
 // DEBUG_CODE
 // Everything below only prints when you run `tagma run --feature debug`.
+// The lines that call these start with `@cfg(feature == "debug")`, so in a
+// normal run the calls are left out and these functions are never needed.
 
 /// Print one move: "move    3: r -> b  +4  total 16".
 @cfg(feature == "debug")
@@ -130,22 +122,8 @@ func log_move(int64 move_number, str track_colours, int64 from_colour, int64 to_
 @cfg(feature == "debug")
 func log_counts(str track_colours, List[int64] colour_counts) -> void {
     str line = "instructions available:"
-    int64 colour = 0
-    while (colour < track_colours.len()) {
+    for (colour in 0..track_colours.len()) {
         line = line + " {track_colours.substring(colour, colour + 1)}:{colour_counts.get(colour)}"
-        colour += 1
     }
     println(line)
-}
-
-// When we are not debugging, these do nothing.
-
-@cfg(feature != "debug")
-func log_move(int64 move_number, str track_colours, int64 from_colour, int64 to_colour, int64 move_distance, int64 total_distance) -> void {
-    return
-}
-
-@cfg(feature != "debug")
-func log_counts(str track_colours, List[int64] colour_counts) -> void {
-    return
 }
