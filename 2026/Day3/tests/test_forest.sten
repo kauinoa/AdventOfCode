@@ -1,21 +1,12 @@
 /// Tests: tiny forests where we already know how many squares there are.
 /// Run them with `tagma test`. A `|` in the map strings means "next row".
 import day3.forest.{Forest, parse_forest, has_tree, count_tree_squares, count_all_squares}
-
-/// Stop the test with a message if we got the wrong answer.
-func expect_equal(int64 actual, int64 expected, str description) -> void {
-    if (actual != expected) {
-        fail("{description}: got {actual}, expected {expected}")
-    }
-}
+// assert_eq stops the test with a message if we got the wrong answer.
+import std.assert.{assert_eq}
 
 /// Make a forest from a map written on one line, like "##|##".
 func forest_of(str text) -> Forest {
-    List[str] lines = list_new()
-    for (line in text.split("|")) {
-        lines.push(line)
-    }
-    return parse_forest(lines)
+    return parse_forest(text.split("|"))
 }
 
 // #.
@@ -24,13 +15,11 @@ func forest_of(str text) -> Forest {
 @test
 func finds_trees_and_stays_on_the_map() -> void {
     Forest forest = forest_of("#.|.#")
-    expect_equal(forest.tree_rows.len(), 2, "two trees")
-    int64 zero = 0
-    int64 one = 1
-    int64 two = 2
-    if (!has_tree(forest, one, one) || has_tree(forest, zero, one) || has_tree(forest, zero - one, zero) || has_tree(forest, zero, two)) {
-        fail("has_tree is wrong")
-    }
+    assert_eq(forest.tree_rows.len(), 2, "two trees")
+    assert_eq(has_tree(forest, 1, 1), true, "tree at (1,1)")
+    assert_eq(has_tree(forest, 0, 1), false, "no tree at (0,1)")
+    assert_eq(has_tree(forest, -1, 0), false, "above the map")
+    assert_eq(has_tree(forest, 0, 2), false, "right of the map")
 }
 
 // ##
@@ -39,8 +28,8 @@ func finds_trees_and_stays_on_the_map() -> void {
 @test
 func one_level_square() -> void {
     Forest forest = forest_of("##|##")
-    expect_equal(count_tree_squares(forest), 1, "part 1")
-    expect_equal(count_all_squares(forest), 1, "part 2")
+    assert_eq(count_tree_squares(forest), 1, "part 1")
+    assert_eq(count_all_squares(forest), 1, "part 2")
 }
 
 @test
@@ -51,8 +40,8 @@ func full_three_by_three() -> void {
     // Flat squares: four small ones and one big one round the outside.
     // Tilted: one, using the middle tree of each edge.
     Forest forest = forest_of("###|###|###")
-    expect_equal(count_tree_squares(forest), 5, "part 1")
-    expect_equal(count_all_squares(forest), 6, "part 2")
+    assert_eq(count_tree_squares(forest), 5, "part 1")
+    assert_eq(count_all_squares(forest), 6, "part 2")
 }
 
 // .#.
@@ -62,8 +51,8 @@ func full_three_by_three() -> void {
 @test
 func tilted_square_only() -> void {
     Forest forest = forest_of(".#.|#.#|.#.")
-    expect_equal(count_tree_squares(forest), 0, "part 1")
-    expect_equal(count_all_squares(forest), 1, "part 2")
+    assert_eq(count_tree_squares(forest), 0, "part 1")
+    assert_eq(count_all_squares(forest), 1, "part 2")
 }
 
 // #.#
@@ -72,14 +61,14 @@ func tilted_square_only() -> void {
 @test
 func rectangle_is_not_a_square() -> void {
     Forest forest = forest_of("#.#|#.#")
-    expect_equal(count_tree_squares(forest), 0, "part 1")
-    expect_equal(count_all_squares(forest), 0, "part 2")
+    assert_eq(count_tree_squares(forest), 0, "part 1")
+    assert_eq(count_all_squares(forest), 0, "part 2")
 }
 
 // A blank line in the middle of the map gets skipped.
 @test
 func blank_lines_are_skipped() -> void {
     Forest forest = forest_of("##||##|")
-    expect_equal(forest.rows, 2, "rows")
-    expect_equal(count_all_squares(forest), 1, "part 2")
+    assert_eq(forest.rows, 2, "rows")
+    assert_eq(count_all_squares(forest), 1, "part 2")
 }

@@ -32,40 +32,35 @@ pub func parse_forest(List[str] lines) -> Forest {
     for (line in lines) {
         str row = trim(line)
         if (row.len() > 0) {
-            grid.push(row)
             if (row.len() > cols) {
                 cols = row.len()
             }
+            grid.push(row)   // the grid owns `row` now, so this comes last
         }
     }
 
     // Start with a map that has no trees at all.
     int64 rows = grid.len()
     List[bool] cells = list_new()
-    int64 i = 0
-    while (i < rows * cols) {
+    repeat (rows * cols) {
         cells.push(false)
-        i += 1
     }
 
     // Go through the map like reading a book, and mark every tree.
     List[int64] tree_rows = list_new()
     List[int64] tree_cols = list_new()
-    int64 r = 0
-    while (r < rows) {
-        str row = grid.get(r)
-        int64 c = 0
-        while (c < row.len()) {
+    // `r` counts the rows as we go: 0, 1, 2, ...
+    for (r, row in grid) {
+        for (c in 0..row.len()) {
             if (row.byte_at(c) == '#') {
                 cells.set(r * cols + c, true)
                 tree_rows.push(r)
                 tree_cols.push(c)
             }
-            c += 1
         }
-        r += 1
     }
 
+    @cfg(feature == "debug")
     log_forest(rows, cols, tree_rows.len())
     return Forest { rows: rows, cols: cols, cells: cells, tree_rows: tree_rows, tree_cols: tree_cols }
 }
@@ -79,20 +74,10 @@ pub func load_forest(str path) -> Forest {
 /// Is there a tree at this row and column? Off the edge of the map there are
 /// never any trees.
 pub func has_tree(Forest forest, int64 row, int64 col) -> bool {
-    return tree_at(forest.cells, forest.rows, forest.cols, row, col)
-}
-
-/// The same question as `has_tree`, but we hand over just the pieces of the
-/// forest it needs instead of the whole Forest.
-///
-/// Why? Every time you give a whole Forest to a function, Stenopos does some
-/// hidden extra work. Once is nothing. But Part 2 asks this question millions
-/// of times, and all that extra work made the program about 25 times slower.
-func tree_at(List[bool] cells, int64 rows, int64 cols, int64 row, int64 col) -> bool {
-    if (row < 0 || row >= rows || col < 0 || col >= cols) {
+    if (row < 0 || row >= forest.rows || col < 0 || col >= forest.cols) {
         return false   // off the edge of the map
     }
-    return cells.get(row * cols + col)
+    return forest.cells.get(row * forest.cols + col)
 }
 
 /// Part 1: count the squares that sit flat, with a top, a bottom and two
@@ -103,14 +88,10 @@ func tree_at(List[bool] cells, int64 rows, int64 cols, int64 row, int64 col) -> 
 /// down, right under them. If there are trees in both of those spots, that's
 /// a square!
 pub func count_tree_squares(Forest forest) -> int64 {
-    List[bool] cells = forest.cells
-    int64 rows = forest.rows
-    int64 cols = forest.cols
     int64 count = 0
     int64 tree_count = forest.tree_rows.len()
 
-    int64 i = 0
-    while (i < tree_count) {
+    for (i in 0..tree_count) {
         // Tree number i is the top-left corner.
         int64 row = forest.tree_rows.get(i)
         int64 left = forest.tree_cols.get(i)
@@ -122,13 +103,13 @@ pub func count_tree_squares(Forest forest) -> int64 {
             int64 right = forest.tree_cols.get(j)
             int64 side_length = right - left
             int64 bottom = row + side_length
-            if (tree_at(cells, rows, cols, bottom, left) && tree_at(cells, rows, cols, bottom, right)) {
+            if (has_tree(forest, bottom, left) && has_tree(forest, bottom, right)) {
                 count += 1
+                @cfg(feature == "debug")
                 log_level_square(count, row, left, right)
             }
             j += 1
         }
-        i += 1
     }
     return count
 }
@@ -153,20 +134,16 @@ pub func count_tree_squares(Forest forest) -> int64 {
 /// side. We only count a square when A and B are those two. A always comes
 /// before B, so that's when C and D both come after B.
 pub func count_all_squares(Forest forest) -> int64 {
-    List[bool] cells = forest.cells
-    int64 rows = forest.rows
-    int64 cols = forest.cols
     int64 count = 0
     HashMap[str, int64] seen = map_new()   // only used by the debug printing
     int64 tree_count = forest.tree_rows.len()
 
-    int64 i = 0
-    while (i < tree_count) {
+    for (i in 0..tree_count) {
         int64 a_row = forest.tree_rows.get(i)
         int64 a_col = forest.tree_cols.get(i)
 
-        int64 j = i + 1
-        while (j < tree_count) {
+        // Only the trees after A, so we never try the same pair twice.
+        for (j in (i + 1)..tree_count) {
             int64 b_row = forest.tree_rows.get(j)
             int64 b_col = forest.tree_cols.get(j)
 
@@ -186,20 +163,20 @@ pub func count_all_squares(Forest forest) -> int64 {
                 if (reads_before(b_row, b_col, c_row, c_col) && reads_before(b_row, b_col, d_row, d_col)) {
                     // A and B are the special side, so this is the one time
                     // we count this square (if it is a square).
-                    if (tree_at(cells, rows, cols, c_row, c_col) && tree_at(cells, rows, cols, d_row, d_col)) {
+                    if (has_tree(forest, c_row, c_col) && has_tree(forest, d_row, d_col)) {
                         count += 1
+                        @cfg(feature == "debug")
                         log_square(seen, count, a_row, a_col, b_row, b_col, c_row, c_col, d_row, d_col)
                     }
                 } else {
                     // Not the special side. If this is a square, it gets
                     // counted from its special side instead.
-                    log_repeat(seen, cells, rows, cols, a_row, a_col, b_row, b_col, c_row, c_col, d_row, d_col)
+                    @cfg(feature == "debug")
+                    log_repeat(seen, forest, a_row, a_col, b_row, b_col, c_row, c_col, d_row, d_col)
                 }
                 flip -= 2
             }
-            j += 1
         }
-        i += 1
     }
     return count
 }
@@ -213,6 +190,8 @@ func reads_before(int64 row1, int64 col1, int64 row2, int64 col2) -> bool {
 
 // DEBUG_CODE
 // Everything below only prints when you run `tagma run --feature debug`.
+// The lines that call these start with `@cfg(feature == "debug")`, so in a
+// normal run the calls are left out and these functions are never needed.
 
 /// Print how big the forest is: "forest: 141 rows x 141 cols, 1466 trees".
 @cfg(feature == "debug")
@@ -245,21 +224,17 @@ func square_name(int64 a_row, int64 a_col, int64 b_row, int64 b_col, int64 c_row
 
     // Find the corner that comes first.
     int64 first = 0
-    int64 k = 1
-    while (k < 4) {
+    for (k in 1..4) {
         if (reads_before(r.get(k), c.get(k), r.get(first), c.get(first))) {
             first = k
         }
-        k += 1
     }
     // Find the corner that comes next.
     int64 second = -1
-    k = 0
-    while (k < 4) {
+    for (k in 0..4) {
         if (k != first && (second < 0 || reads_before(r.get(k), c.get(k), r.get(second), c.get(second)))) {
             second = k
         }
-        k += 1
     }
     return "{r.get(first)},{c.get(first)} {r.get(second)},{c.get(second)}"
 }
@@ -273,14 +248,8 @@ func log_square(HashMap[str, int64] seen, int64 number, int64 a_row, int64 a_col
     seen.insert(square_name(a_row, a_col, b_row, b_col, c_row, c_col, d_row, d_col), number)
     int64 down = b_row - a_row
     int64 across = b_col - a_col
-    str kind = "tilted"
-    if (down == 0 || across == 0) {
-        kind = "level "
-    }
-    str across_sign = ""
-    if (across >= 0) {
-        across_sign = "+"
-    }
+    str kind = if (down == 0 || across == 0) "level " else "tilted"
+    str across_sign = if (across >= 0) "+" else ""
     str shown = pad_left("{number}", 4, " ")
     println("square {shown}: ({a_row},{a_col}) ({b_row},{b_col}) ({d_row},{d_col}) ({c_row},{c_col})  step +{down},{across_sign}{across}  {kind}  total {number}")
 }
@@ -291,8 +260,8 @@ func log_square(HashMap[str, int64] seen, int64 number, int64 a_row, int64 a_col
 /// something is wrong with the code, so print BUG.
 /// "  skipped  : (4,7) (6,6) (5,4) (3,5)  side (4,7)-(6,6)  already found as square 12"
 @cfg(feature == "debug")
-func log_repeat(HashMap[str, int64] seen, List[bool] cells, int64 rows, int64 cols, int64 a_row, int64 a_col, int64 b_row, int64 b_col, int64 c_row, int64 c_col, int64 d_row, int64 d_col) -> void {
-    if (!tree_at(cells, rows, cols, c_row, c_col) || !tree_at(cells, rows, cols, d_row, d_col)) {
+func log_repeat(HashMap[str, int64] seen, Forest forest, int64 a_row, int64 a_col, int64 b_row, int64 b_col, int64 c_row, int64 c_col, int64 d_row, int64 d_col) -> void {
+    if (!has_tree(forest, c_row, c_col) || !has_tree(forest, d_row, d_col)) {
         return   // not a square
     }
     str name = square_name(a_row, a_col, b_row, b_col, c_row, c_col, d_row, d_col)
@@ -301,26 +270,4 @@ func log_repeat(HashMap[str, int64] seen, List[bool] cells, int64 rows, int64 co
     } else {
         println("  BUG      : ({a_row},{a_col}) ({b_row},{b_col}) ({d_row},{d_col}) ({c_row},{c_col}) is a square that was never counted")
     }
-}
-
-// When we are not debugging, these do nothing.
-
-@cfg(feature != "debug")
-func log_forest(int64 rows, int64 cols, int64 tree_count) -> void {
-    return
-}
-
-@cfg(feature != "debug")
-func log_level_square(int64 count, int64 row, int64 left, int64 right) -> void {
-    return
-}
-
-@cfg(feature != "debug")
-func log_square(HashMap[str, int64] seen, int64 number, int64 a_row, int64 a_col, int64 b_row, int64 b_col, int64 c_row, int64 c_col, int64 d_row, int64 d_col) -> void {
-    return
-}
-
-@cfg(feature != "debug")
-func log_repeat(HashMap[str, int64] seen, List[bool] cells, int64 rows, int64 cols, int64 a_row, int64 a_col, int64 b_row, int64 b_col, int64 c_row, int64 c_col, int64 d_row, int64 d_col) -> void {
-    return
 }
