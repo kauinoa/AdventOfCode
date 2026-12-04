@@ -1,0 +1,21 @@
+/// Advent of Code 2026, Day 4: find the shortest patterns to reprint the
+/// barcodes.
+/// Run it with `tagma run`.
+/// Run it with `tagma run --feature debug` to watch every pattern being built.
+import day4.barcode.{load_barcodes, glue_together, total_of_all, shortest_length, build_pattern}
+
+@cap(File)
+func main() -> void {
+    List[str] barcodes = load_barcodes("src/input.txt")
+
+    // Part 1: every line is its own barcode.
+    println("=== Part 1 ===")
+    println("Total pattern length: {total_of_all(barcodes)}")
+
+    // Part 2: all the lines glued together make one giant barcode.
+    println("=== Part 2 ===")
+    str giant = glue_together(barcodes)
+    int64 length = shortest_length(giant)
+    println("Pattern: {build_pattern(giant, length)}")
+    println("Pattern length: {length}")
+}

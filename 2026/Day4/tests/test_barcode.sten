@@ -1,0 +1,50 @@
+/// Tests: the examples from the puzzle, where we already know the answers.
+/// Run them with `tagma test`.
+import day4.barcode.{shortest_length, build_pattern, slot_colour, total_of_all, glue_together}
+// assert_eq stops the test with a message if we got the wrong answer.
+import std.assert.{assert_eq}
+
+// With a pattern 2 long, A lands on spots 0 and 2 of "?rv" (a ? and a v),
+// so A has to be v. B lands on spot 1, so B has to be r.
+@test
+func picks_the_colour_for_each_letter() -> void {
+    assert_eq(slot_colour("?rv", 2, 0), "v", "A is v")
+    assert_eq(slot_colour("?rv", 2, 1), "r", "B is r")
+    assert_eq(slot_colour("???", 1, 0), "?", "only ?s")
+    assert_eq(slot_colour("rrb", 2, 0), "!", "A would need to be r and b")
+}
+
+@test
+func part_1_examples() -> void {
+    assert_eq(shortest_length("rgbrgbrgbr"), 3, "rgbrgbrgbr")
+    assert_eq(shortest_length("?rv"), 2, "?rv")
+    assert_eq(shortest_length("o??v???y"), 5, "o??v???y")
+    assert_eq(shortest_length("??bg?v??"), 4, "??bg?v??")
+    assert_eq(shortest_length("??b?????"), 1, "??b?????")
+    assert_eq(shortest_length("???"), 1, "???")
+}
+
+// Only two colours, but they're in the wrong places for a pattern of 2.
+@test
+func two_colours_can_need_three() -> void {
+    assert_eq(shortest_length("rrb"), 3, "rrb")
+}
+
+@test
+func patterns_print_the_barcode() -> void {
+    assert_eq(build_pattern("rgbrgbrgbr", 3), "rgb", "rgb")
+    assert_eq(build_pattern("?rv", 2), "vr", "vr")
+    assert_eq(build_pattern("??bg?v??", 4), "rvbg", "the ? spot becomes red")
+}
+
+@test
+func part_1_total() -> void {
+    List[str] barcodes = "rgbrgbrgbr|?rv|o??v???y|??bg?v??|??b?????|???".split("|")
+    assert_eq(total_of_all(barcodes), 16, "total")
+}
+
+@test
+func part_2_example() -> void {
+    List[str] barcodes = "rro??|?g|?g???|??r?????|??g?|??|yy?v?o|???v|b?g??|?y??v?or|????r?o|??|?????|?r??v?r".split("|")
+    assert_eq(shortest_length(glue_together(barcodes)), 16, "giant barcode")
+}

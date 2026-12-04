@@ -1,0 +1,181 @@
+/// Barcodes, and the code that finds the shortest pattern to print each one.
+///
+/// The printer takes a short pattern and repeats it over and over until the
+/// barcode is long enough. We call the letters of the pattern A, B, C, and so
+/// on. With a pattern 3 long, the printer goes A B C A B C A B C ...
+module day4.barcode
+
+import std.io.{read_lines}
+import std.string.{trim, pad_left}
+
+/// Read the puzzle input. Every line that isn't blank is one barcode.
+@cap(File)
+pub func load_barcodes(str path) -> List[str] {
+    List[str] barcodes = list_new()
+    for (line in read_lines(path)) {
+        str barcode = trim(line)
+        if (barcode.len() > 0) {
+            barcodes.push(barcode)
+        }
+    }
+    return barcodes
+}
+
+/// Part 2: the lines were really one long barcode all along. Glue them
+/// together with nothing in between.
+pub func glue_together(List[str] barcodes) -> str {
+    str long_barcode = ""
+    for (barcode in barcodes) {
+        long_barcode = long_barcode + barcode
+    }
+    return long_barcode
+}
+
+/// Find out what colour one pattern letter has to be.
+///
+/// `slot` says which pattern letter: 0 is A, 1 is B, and so on. That letter
+/// gets printed at spot `slot`, then `length` spots later, then `length`
+/// more, and so on. For example, with a pattern 3 long, B (slot 1) lands on
+/// spots 1, 4, 7, 10, ...
+///
+/// We look at the barcode in all of those spots and skip the `?`s.
+/// - If we only ever see one colour, that's the colour, like "r".
+/// - If we only see `?`s, so the answer is "?".
+/// - If we see two different colours, the pattern letter can't be both of
+///   them, so this length doesn't work. The answer is "!".
+pub func slot_colour(str barcode, int64 length, int64 slot) -> str {
+    int32 colour = '?'
+    int64 spot = slot
+    while (spot < barcode.len()) {
+        int32 seen = barcode.byte_at(spot)
+        if (seen != '?') {
+            if (colour == '?') {
+                colour = seen        // the first real colour we've found
+            } else if (seen != colour) {
+                return "!"           // two different colours, so no good
+            }
+        }
+        spot += length
+    }
+    return str_from_byte(colour)
+}
+
+/// Does a pattern this long work for this barcode? It works if none of the
+/// pattern letters have two different colours.
+pub func length_works(str barcode, int64 length) -> bool {
+    @cfg(feature == "debug")
+    log_trying(length)
+
+    for (slot in 0..length) {
+        str colour = slot_colour(barcode, length, slot)
+        @cfg(feature == "debug")
+        log_slot(barcode, length, slot, colour)
+        if (colour == "!") {
+            return false
+        }
+    }
+    return true
+}
+
+/// The shortest pattern that prints this barcode. Try length 1, then 2, then
+/// 3, and stop at the first one that works. A pattern as long as the whole
+/// barcode always works, so we always find one.
+pub func shortest_length(str barcode) -> int64 {
+    int64 length = 1
+    while (!length_works(barcode, length)) {
+        length += 1
+    }
+    return length
+}
+
+/// Make the actual pattern, once we know a length that works. Each pattern
+/// letter gets the colour it has to be. If it only ever lands on `?`s, any
+/// colour is fine, so we pick red.
+pub func build_pattern(str barcode, int64 length) -> str {
+    str pattern = ""
+    for (slot in 0..length) {
+        str colour = slot_colour(barcode, length, slot)
+        if (colour == "?") {
+            colour = "r"   // only ?s here, so any colour works
+        }
+        pattern = pattern + colour
+    }
+    return pattern
+}
+
+/// Part 1: the shortest pattern for every barcode, all added up.
+pub func total_of_all(List[str] barcodes) -> int64 {
+    int64 total = 0
+    for (barcode in barcodes) {
+        @cfg(feature == "debug")
+        log_barcode(barcode)
+
+        int64 length = shortest_length(barcode)
+        total += length
+
+        @cfg(feature == "debug")
+        log_answer(barcode, length, total)
+    }
+    return total
+}
+
+// DEBUG_CODE
+// Everything below only prints when you run `tagma run --feature debug`.
+// The lines that call these start with `@cfg(feature == "debug")`, so in a
+// normal run the calls are left out and these functions are never needed.
+
+/// Print which barcode we're working on: "barcode ?rv".
+@cfg(feature == "debug")
+func log_barcode(str barcode) -> void {
+    println("barcode {barcode}")
+}
+
+/// Print which length we're about to try: "  trying length 2:".
+@cfg(feature == "debug")
+func log_trying(int64 length) -> void {
+    println("  trying length {length}:")
+}
+
+/// The name of a pattern letter: 0 is A, 1 is B, ... 25 is Z. Part 2 has
+/// really long patterns, so after Z we just use numbers: #27, #28, ...
+@cfg(feature == "debug")
+func slot_name(int64 slot) -> str {
+    return "#{slot + 1}"
+}
+
+/// Print one pattern letter being checked:
+/// "    B: spots 1 4 7  sees ? v ?  -> v"
+/// Part 2's barcode is huge, so we only show the first 10 spots.
+@cfg(feature == "debug")
+func log_slot(str barcode, int64 length, int64 slot, str colour) -> void {
+    str spots = ""
+    str sees = ""
+    int64 shown = 0
+    int64 spot = slot
+    while (spot < barcode.len() && shown < 10) {
+        spots = spots + " {spot}"
+        sees = sees + " " + barcode.substring(spot, spot + 1)
+        shown += 1
+        spot += length
+    }
+    if (spot < barcode.len()) {
+        spots = spots + " ..."
+        sees = sees + " ..."
+    }
+
+    str result = "-> {colour}"
+    if (colour == "?") {
+        result = "-> only ?s"
+    } else if (colour == "!") {
+        result = "-> two different colours, length {length} won't work"
+    }
+    str name = pad_left(slot_name(slot), 3, " ")
+    println("    {name}: spots{spots}  sees{sees}  {result}")
+}
+
+/// Print the answer for one barcode:
+/// "  answer: rvbg (length 4)  total 13"
+@cfg(feature == "debug")
+func log_answer(str barcode, int64 length, int64 total) -> void {
+    println("  answer: {build_pattern(barcode, length)} (length {length})  total {total}")
+}
